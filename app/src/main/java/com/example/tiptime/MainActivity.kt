@@ -22,10 +22,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -34,13 +32,9 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,11 +45,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.tiptime.ui.theme.TipTimeTheme
+import java.math.BigDecimal
+import java.math.MathContext
+import java.text.NumberFormat
 
 class ButtonConfig(val color: Color, val content: String, val onClick: () -> Unit){
 }
@@ -76,9 +72,11 @@ class MainActivity : ComponentActivity() {
 }
 
 fun eval(expr: String): Double {
+    if (expr.isEmpty()) return 0.0
     val replaced = expr.replace("x", "*")
-    val tokens = Regex("(?<=[-+*/])|(?=[-+*/])")
+    val tokens = Regex("(?<=[+\\-*/%])|(?=[+\\-*/%])")
         .split(replaced)
+        .filter { it.isNotEmpty() }
 
     val stack = mutableListOf<Double>()
     var op = '+'
@@ -100,11 +98,52 @@ fun eval(expr: String): Double {
     }
     return stack.sum()
 }
+
+fun formatResult(value: Double): String {
+    if (value.isNaN() || value.isInfinite()) return "Error"
+    val rounded = BigDecimal(value).round(MathContext(10)).toDouble()
+    return if (rounded == kotlin.math.floor(rounded) && !rounded.isInfinite()) {
+        rounded.toLong().toString()
+    } else {
+        BigDecimal.valueOf(rounded).stripTrailingZeros().toPlainString()
+    }
+}
+
+fun calculateTip(amount: Double, tipPercent: Double, roundUp: Boolean): String {
+    var tip = tipPercent / 100.0 * amount
+    if (roundUp) tip = kotlin.math.ceil(tip)
+    return NumberFormat.getCurrencyInstance().format(tip)
+}
 @Composable
 fun TipTimeLayout() {
     var expression by remember { mutableStateOf("") }
-    val result = if (expression.isEmpty()) "0" else eval(expression).toString()
-    val calculatorButtons = listOf(
+    var memory by remember { mutableStateOf(0.0) }
+    var memoryActive by remember { mutableStateOf(false) }
+
+    val resultText = if (expression.isEmpty()) "0"
+    else try { formatResult(eval(expression)) } catch (e: Exception) { "Error" }
+
+    val allButtons = listOf(
+        // Memory row
+        ButtonConfig(Color(0xFFE6EBEE), "MC", {
+            memory = 0.0
+            memoryActive = false
+        }),
+        ButtonConfig(Color(0xFFE6EBEE), "MR", {
+            if (memoryActive) {
+                expression = formatResult(memory)
+            }
+        }),
+        ButtonConfig(Color(0xFFE6EBEE), "M+", {
+            val res = try { eval(expression) } catch (e: Exception) { 0.0 }
+            memory += res
+            memoryActive = true
+        }),
+        ButtonConfig(Color(0xFFE6EBEE), "M-", {
+            val res = try { eval(expression) } catch (e: Exception) { 0.0 }
+            memory -= res
+            memoryActive = true
+        }),
 
         ButtonConfig(Color(0xFFE8B5BE), "C", { expression = "" }),
         ButtonConfig(Color(0xFFE6EBEE), "del", { if (expression.isNotEmpty()) expression = expression.dropLast(1) }),
@@ -129,7 +168,9 @@ fun TipTimeLayout() {
         ButtonConfig(Color(0xFFE6EBEE), "00", { expression += "00" }),
         ButtonConfig(Color(0xFFE6EBEE), "0", { expression += "0" }),
         ButtonConfig(Color(0xFFE6EBEE), ".", { expression += "." }),
-        ButtonConfig(Color(0xFF5BB882), "=", { expression = eval(expression).toString() })
+        ButtonConfig(Color(0xFF5BB882), "=", {
+            expression = try { formatResult(eval(expression)) } catch (e: Exception) { "Error" }
+        })
     )
     Column(
         modifier = Modifier
@@ -144,6 +185,13 @@ fun TipTimeLayout() {
 
             horizontalAlignment = Alignment.End,
         ) {
+            if (memoryActive) {
+                Text(
+                    fontSize = 14.sp,
+                    color = Color(0xFFC8922E),
+                    text = "M = ${formatResult(memory)}"
+                )
+            }
             Text(
                 fontSize = 36.sp,
                 color = Color.Gray,
@@ -151,10 +199,10 @@ fun TipTimeLayout() {
             )
             Text(
                 fontSize = 48.sp,
-                text = result
+                text = resultText
             )
         }
-        CalculatorButton(modifier = Modifier, calculatorButtons)
+        CalculatorButton(modifier = Modifier, allButtons)
 
     }
 }
