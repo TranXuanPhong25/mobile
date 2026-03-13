@@ -56,9 +56,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.tiptime.ui.theme.TipTimeTheme
+import java.math.BigDecimal
+import kotlin.math.abs
+import kotlin.math.exp
 
-class ButtonConfig(val color: Color, val content: String, val onClick: () -> Unit){
+class ButtonConfig(val color: Color, val content: String, val onClick: () -> Unit) {
 }
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -76,7 +80,14 @@ class MainActivity : ComponentActivity() {
 }
 
 fun eval(expr: String): Double {
-    val replaced = expr.replace("x", "*")
+    var replaced = expr
+    if (!expr.last().isDigit()) {
+        replaced = expr.dropLast(1)
+    }
+    if (replaced.first() == '-') {
+        replaced = "0$replaced"
+    }
+    replaced = replaced.replace("x", "*")
     val tokens = Regex("(?<=[-+*/])|(?=[-+*/])")
         .split(replaced)
 
@@ -100,21 +111,44 @@ fun eval(expr: String): Double {
     }
     return stack.sum()
 }
+
 @Composable
 fun TipTimeLayout() {
-    var expression by remember { mutableStateOf("") }
-    val result = if (expression.isEmpty()) "0" else eval(expression).toString()
-    val calculatorButtons = listOf(
+    var expression by remember { mutableStateOf("55555000070x32343412312321323123+10000000") }
+    var result = "0"
+    if (expression.length == 1 && expression.first() == '-') {
+        result = "-";
+    } else if (!expression.isEmpty()) {
+        val value = eval(expression)
+        if (abs(value) > 1e9){
+            result = "%.7e".format(value)
+        }else{
+            result = "%.7f".format(value).trimEnd('0').trimEnd('.')
+        }
 
+    }
+    val calculatorButtons = listOf(
         ButtonConfig(Color(0xFFE8B5BE), "C", { expression = "" }),
-        ButtonConfig(Color(0xFFE6EBEE), "del", { if (expression.isNotEmpty()) expression = expression.dropLast(1) }),
-        ButtonConfig(Color(0xFFE6EBEE), "%", { expression += "%" }),
-        ButtonConfig(Color(0xFFC8922E), "/", { expression += "/" }),
+        ButtonConfig(
+            Color(0xFFE6EBEE),
+            "del",
+            { if (expression.isNotEmpty()) expression = expression.dropLast(1) }),
+        ButtonConfig(
+            Color(0xFFE6EBEE),
+            "%",
+            { expression += if (!expression.isEmpty()) "%" else "" }),
+        ButtonConfig(
+            Color(0xFFC8922E),
+            "/",
+            { expression += if (!expression.isEmpty()) "/" else "" }),
 
         ButtonConfig(Color(0xFFE6EBEE), "7", { expression += "7" }),
         ButtonConfig(Color(0xFFE6EBEE), "8", { expression += "8" }),
         ButtonConfig(Color(0xFFE6EBEE), "9", { expression += "9" }),
-        ButtonConfig(Color(0xFFC8922E), "x", { expression += "x" }),
+        ButtonConfig(
+            Color(0xFFC8922E),
+            "x",
+            { expression += if (!expression.isEmpty()) "x" else "" }),
 
         ButtonConfig(Color(0xFFE6EBEE), "4", { expression += "4" }),
         ButtonConfig(Color(0xFFE6EBEE), "5", { expression += "5" }),
@@ -124,7 +158,10 @@ fun TipTimeLayout() {
         ButtonConfig(Color(0xFFE6EBEE), "1", { expression += "1" }),
         ButtonConfig(Color(0xFFE6EBEE), "2", { expression += "2" }),
         ButtonConfig(Color(0xFFE6EBEE), "3", { expression += "3" }),
-        ButtonConfig(Color(0xFFC8922E), "+", { expression += "+" }),
+        ButtonConfig(
+            Color(0xFFC8922E),
+            "+",
+            { expression += if (!expression.isEmpty()) "+" else "" }),
 
         ButtonConfig(Color(0xFFE6EBEE), "00", { expression += "00" }),
         ButtonConfig(Color(0xFFE6EBEE), "0", { expression += "0" }),
@@ -140,17 +177,23 @@ fun TipTimeLayout() {
     ) {
         Spacer(modifier = Modifier.weight(1f))
         Column(
-            modifier = Modifier.fillMaxWidth().wrapContentWidth(Alignment.End).padding(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .wrapContentWidth(Alignment.End)
+                .padding(16.dp),
 
             horizontalAlignment = Alignment.End,
         ) {
             Text(
+                lineHeight = 36.sp,
                 fontSize = 36.sp,
                 color = Color.Gray,
-                text = expression.ifEmpty { "0" }
+                text = expression
             )
             Text(
                 fontSize = 48.sp,
+                lineHeight = 48.sp,
+
                 text = result
             )
         }
@@ -158,20 +201,25 @@ fun TipTimeLayout() {
 
     }
 }
+
 @Composable
-fun CalculatorButton(modifier: Modifier, buttons: List<ButtonConfig>){
+fun CalculatorButton(modifier: Modifier, buttons: List<ButtonConfig>) {
     LazyVerticalGrid(
-        modifier = Modifier.fillMaxWidth().padding(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(8.dp),
         columns = GridCells.Fixed(4),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(buttons) { button ->
             Button(
-                content = { Text(
-                    text = button.content,
-                    fontSize = 24.sp
-                ) },
+                content = {
+                    Text(
+                        text = button.content,
+                        fontSize = 24.sp
+                    )
+                },
                 onClick = button.onClick,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = button.color,
