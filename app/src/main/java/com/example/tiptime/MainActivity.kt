@@ -19,9 +19,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,6 +47,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +56,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -114,7 +120,7 @@ fun eval(expr: String): Double {
 
 @Composable
 fun TipTimeLayout() {
-    var expression by remember { mutableStateOf("55555000070x32343412312321323123+10000000") }
+    var expression by remember { mutableStateOf("33333333333") }
     var result = "0"
     if (expression.length == 1 && expression.first() == '-') {
         result = "-";
@@ -123,7 +129,7 @@ fun TipTimeLayout() {
         if (abs(value) > 1e9){
             result = "%.7e".format(value)
         }else{
-            result = "%.7f".format(value).trimEnd('0').trimEnd('.')
+            result = "%.7f".format(value).trimEnd('0').trimEnd('.').trimEnd(',')
         }
 
     }
@@ -168,6 +174,10 @@ fun TipTimeLayout() {
         ButtonConfig(Color(0xFFE6EBEE), ".", { expression += "." }),
         ButtonConfig(Color(0xFF5BB882), "=", { expression = eval(expression).toString() })
     )
+    val scrollState = rememberScrollState()
+    LaunchedEffect(expression) {
+        scrollState.scrollTo(scrollState.maxValue)
+    }
     Column(
         modifier = Modifier
             .statusBarsPadding()
@@ -184,12 +194,23 @@ fun TipTimeLayout() {
 
             horizontalAlignment = Alignment.End,
         ) {
-            Text(
-                lineHeight = 36.sp,
-                fontSize = 36.sp,
-                color = Color.Gray,
-                text = expression
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(scrollState),
+                contentAlignment = Alignment.CenterEnd
+
+
+            ) {
+                Text(
+                    lineHeight = 36.sp,
+                    fontSize = 36.sp,
+                    color = Color.Gray,
+                    text = expression,
+                    maxLines = 1,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
             Text(
                 fontSize = 48.sp,
                 lineHeight = 48.sp,
@@ -203,9 +224,12 @@ fun TipTimeLayout() {
 }
 
 @Composable
-fun CalculatorButton(modifier: Modifier, buttons: List<ButtonConfig>) {
+fun CalculatorButton(
+    modifier: Modifier = Modifier,
+    buttons: List<ButtonConfig>
+) {
     LazyVerticalGrid(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(8.dp),
         columns = GridCells.Fixed(4),
@@ -214,25 +238,24 @@ fun CalculatorButton(modifier: Modifier, buttons: List<ButtonConfig>) {
     ) {
         items(buttons) { button ->
             Button(
-                content = {
-                    Text(
-                        text = button.content,
-                        fontSize = 24.sp
-                    )
-                },
                 onClick = button.onClick,
+                shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = button.color,
                     contentColor = Color.Black
                 ),
-                shape = CircleShape,
-                modifier = Modifier.size(90.dp)
-
-            )
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+            ) {
+                Text(
+                    text = button.content,
+                    fontSize = 24.sp
+                )
+            }
         }
     }
 }
-
 @Preview(
     name = "1181dp x 234dp",
     showBackground = true,
